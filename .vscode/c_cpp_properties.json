@@ -1,0 +1,33 @@
+﻿{
+  "configurations": [
+    {
+      "name": "RP2350B",
+      "compilerPath": "C:/Users/QEmcd/.platformio/packages/toolchain-gccarmnoneeabi/bin/arm-none-eabi-gcc.exe",
+      "includePath": [
+        "${workspaceFolder}",
+        "${workspaceFolder}/build/**",
+        "C:/Users/QEmcd/.platformio/packages/toolchain-gccarmnoneeabi/lib/gcc/arm-none-eabi/9.3.1/include",
+        "C:/Users/QEmcd/.platformio/packages/framework-picosdk/generated",
+        "C:/Users/QEmcd/.platformio/packages/framework-picosdk/src/common/pico_stdlib_headers/include",
+        "C:/Users/QEmcd/.platformio/packages/framework-picosdk/src/common/pico_base_headers/include",
+        "C:/Users/QEmcd/.platformio/packages/framework-picosdk/src/rp2_common/hardware_base/include",
+        "C:/Users/QEmcd/.platformio/packages/framework-picosdk/src/rp2_common/hardware_gpio/include",
+        "C:/Users/QEmcd/.platformio/packages/framework-picosdk/src/rp2_common/hardware_spi/include",
+        "C:/Users/QEmcd/.platformio/packages/framework-picosdk/src/rp2_common/hardware_pio/include",
+        "${workspaceFolder}/lib/no-OS-FatFS/src/include",
+        "${workspaceFolder}/lib/no-OS-FatFS/include",
+        "${workspaceFolder}/lib/no-OS-FatFS/src/ff15/source",
+        "${workspaceFolder}/lib/no-OS-FatFS/src/sd_driver"
+      ],
+      "defines": [
+        "PICO_RP2350=1",
+        "LIB_PICO_STDIO=1",
+        "LIB_PICO_PLATFORM=1"
+      ],
+      "cStandard": "c11",
+      "cppStandard": "c++17",
+      "intelliSenseMode": "windows-gcc-arm"
+    }
+  ],
+  "version": 4
+}

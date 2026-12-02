@@ -53,3 +53,8 @@ dkms.conf
 
 # debug information files
 *.dwo
+
+# Pico SDK / CMake build artifacts
+build/
+*.uf2
+*.bin
