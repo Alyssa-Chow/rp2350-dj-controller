@@ -32,11 +32,10 @@
 #define SD_SPI_BAUD_SLOW    (400 * 1000)        /* 400 kHz for SD init */
 #define SD_SPI_BAUD_FAST    (12 * 1000 * 1000)  /* 12 MHz for data reads */
 
-/* ---------------- Audio ----------------
- * Audio plays through the COMPUTER (Mixxx over USB MIDI); there is no onboard
- * audio output. AUDIO_PWM_PIN is unused now - left here for reference and in
- * case you ever re-enable the PWM player. GPIO6 is therefore free. */
-#define AUDIO_PWM_PIN       6   /* unused */
+/* ---------------- Audio PWM output ----------------
+ * GPIO6 -> RC low-pass -> amp -> external speaker. The WAV player on core1
+ * drives this pin to play tracks read from the SD card. */
+#define AUDIO_PWM_PIN       6
 
 /* ---------------- NeoTrellis (I2C0) - Alyssa's tested wiring ---------------- */
 #define TRELLIS_I2C_INST    i2c0

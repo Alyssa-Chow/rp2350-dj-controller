@@ -21,7 +21,7 @@ static uint32_t read_u32_le(const uint8_t *p) {
            ((uint32_t)p[3] << 24);
 }
 
-bool wav_player_init(uint pwm_gpio) {
+bool wav_player_init(uint32_t pwm_gpio) {
     gpio_set_function(pwm_gpio, GPIO_FUNC_PWM);
     g_pwm_slice = pwm_gpio_to_slice_num(pwm_gpio);
     g_pwm_chan = pwm_gpio_to_channel(pwm_gpio);

@@ -13,7 +13,7 @@ place — if you move a pin, change it there. No two peripherals share a pin.
 | SD card (SPI0) | MOSI | 3 | |
 | SD card (SPI0) | MISO | 4 | |
 | SD card (SPI0) | CS | 5 | |
-| ~~Audio~~ | — | — | audio plays through the computer (Mixxx); no onboard audio |
+| Audio (PWM) | OUT | 6 | → RC low-pass → amp → external speaker |
 | NeoTrellis (I2C0) | SDA | 28 | Alyssa's tested wiring |
 | NeoTrellis (I2C0) | SCL | 29 | |
 | NeoTrellis (I2C0) | INT | 30 | active-low key interrupt |
@@ -46,13 +46,19 @@ assumes an **ILI9341**; if it's ST7789/ST7735 tell me and I'll swap the init.
 **Pots:** each wiper → its ADC GPIO (40–45), outer legs → 3.3V and GND. Rotary
 on ADC0–3, slides on ADC4–5. Add more up to ADC7/GPIO47 and bump `NUM_POTS`.
 
-**Audio:** none on the board. Audio plays through the **computer** (Mixxx over
-USB MIDI). No PWM pin, RC filter, amp, or speaker to wire. GPIO6 is free.
+**Audio (PWM → speaker):** GPIO6 → RC low-pass filter → audio amp → external
+speaker. The WAV player on core1 drives GPIO6 with PWM; a 1-pole RC (e.g. ~1–10 kΩ
+series + ~10 nF to GND) smooths it into an analog waveform. Feed that into a small
+amp module (e.g. PAM8302) and an 8 Ω speaker, commons tied together. Rule of
+thumb: keep the RC cutoff above your top audio frequency but well below the PWM
+carrier. If you'd rather drive a passive speaker harder, the amp is what provides
+the current — don't hang a speaker directly off GPIO6.
 
 ## Power
 
 - USB-C 5V in; the Proton regulates 3.3V for logic. Everything above runs off
-  3.3V (optionally NeoTrellis VIN at 5V for brighter LEDs).
+  3.3V (optionally NeoTrellis VIN at 5V for brighter LEDs). Power the audio amp
+  from 5V (USB) or its own supply, not the 3.3V logic rail.
 - **NeoPixel current:** 16 LEDs at full white ≈ 1A at 5V, more than a default
   500mA USB port. The firmware keeps LED levels dim (≈40/255) for this reason —
   keep them dim, or budget real 5V current, or you'll brown out.

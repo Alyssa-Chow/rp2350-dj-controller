@@ -1,11 +1,11 @@
 // Voltage Drop - Team 14 - integrated firmware
 //
 // core0 (this file): USB MIDI + NeoTrellis (I2C) + pots (ADC) + TFT (SPI1)
-// core1 (audio_core1.c): SD card (SPI0) read - audio plays through the computer
+// core1 (audio_core1.c): SD card (SPI0) read + WAV playback over PWM to a speaker
 //
 // Objectives covered:
 //   1) USB MIDI   -> midi_usb.c / usb_descriptors.c  (device "Voltage Drop")
-//   2) SPI SD     -> sd_reader.c on core1 (reads a .wav header; no onboard audio)
+//   2) SPI SD     -> sd_reader.c + wav_player.c on core1 (plays .wav over PWM to a speaker)
 //   3) I2C        -> neotrellis.c (Alyssa's tested seesaw driver)
 //   4) SPI TFT    -> tft.c  (mode + pot-value display)
 //
