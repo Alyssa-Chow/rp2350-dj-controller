@@ -13,10 +13,10 @@ place — if you move a pin, change it there. No two peripherals share a pin.
 | SD card (SPI0) | MOSI | 3 | |
 | SD card (SPI0) | MISO | 4 | |
 | SD card (SPI0) | CS | 5 | |
-| Audio | PWM out | 6 | → RC low-pass → amp → speaker |
-| NeoTrellis (I2C0) | INT | 7 | active-low key interrupt |
-| NeoTrellis (I2C0) | SDA | 8 | |
-| NeoTrellis (I2C0) | SCL | 9 | |
+| ~~Audio~~ | — | — | audio plays through the computer (Mixxx); no onboard audio |
+| NeoTrellis (I2C0) | SDA | 28 | Alyssa's tested wiring |
+| NeoTrellis (I2C0) | SCL | 29 | |
+| NeoTrellis (I2C0) | INT | 30 | active-low key interrupt |
 | TFT (SPI1) | SCK | 10 | |
 | TFT (SPI1) | MOSI | 11 | |
 | TFT (SPI1) | MISO | 12 | usually unused |
@@ -31,7 +31,7 @@ place — if you move a pin, change it there. No two peripherals share a pin.
 
 ## Per-peripheral wiring
 
-**NeoTrellis (I2C):** VIN→3.3V, GND→GND, SDA→GPIO8, SCL→GPIO9, INT→GPIO7.
+**NeoTrellis (I2C):** VIN→3.3V, GND→GND, SDA→GPIO28, SCL→GPIO29, INT→GPIO30.
 Use the JST-PH connector for VIN/GND/SDA/SCL; solder one wire to an INT pad for
 GPIO7. Board has its own pull-ups. 3.3V is fine (you confirmed the course ran it
 at 3.3V); 5V only makes the LEDs brighter.
@@ -46,13 +46,13 @@ assumes an **ILI9341**; if it's ST7789/ST7735 tell me and I'll swap the init.
 **Pots:** each wiper → its ADC GPIO (40–45), outer legs → 3.3V and GND. Rotary
 on ADC0–3, slides on ADC4–5. Add more up to ADC7/GPIO47 and bump `NUM_POTS`.
 
-**Audio:** GPIO6 → RC low-pass (e.g. 1kΩ + 10nF) → small amp (PAM8302 / LM386) →
-speaker. GPIO6 alone can't drive a speaker directly.
+**Audio:** none on the board. Audio plays through the **computer** (Mixxx over
+USB MIDI). No PWM pin, RC filter, amp, or speaker to wire. GPIO6 is free.
 
 ## Power
 
 - USB-C 5V in; the Proton regulates 3.3V for logic. Everything above runs off
-  3.3V except the audio amp (give it 5V) and optionally NeoTrellis VIN.
+  3.3V (optionally NeoTrellis VIN at 5V for brighter LEDs).
 - **NeoPixel current:** 16 LEDs at full white ≈ 1A at 5V, more than a default
   500mA USB port. The firmware keeps LED levels dim (≈40/255) for this reason —
   keep them dim, or budget real 5V current, or you'll brown out.

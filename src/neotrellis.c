@@ -1,172 +1,202 @@
+// neotrellis.c — Adafruit NeoTrellis (seesaw) driver for RP2350 / Pico SDK
+//
+// Author: Alyssa (origin/neotrellis-i2c) — tested, working driver.
+//
+// seesaw protocol in one paragraph:
+//   WRITE: send [module_base, function_reg, data...] in one I2C write.
+//   READ:  send [module_base, function_reg], wait a few hundred us so seesaw
+//          can prepare the answer, then do a separate I2C read of N bytes.
+// Register map is from the Adafruit_seesaw library (Adafruit_seesaw.h).
+
 #include "neotrellis.h"
-#include "hw_config.h"
-#include "pico/stdlib.h"
-#include "hardware/i2c.h"
-#include <stdio.h>
 #include <string.h>
+#include "pico/stdlib.h"
+#include "hardware/gpio.h"
 
-/* ===== seesaw register map (from the seesaw datasheet) ===== */
-#define SEESAW_STATUS_BASE        0x00
-#define SEESAW_STATUS_HW_ID       0x01
-#define SEESAW_STATUS_SWRST       0x7F
-#define SEESAW_HW_ID_SAMD09       0x55   /* NeoTrellis uses the SAMD09 seesaw */
+// ---- seesaw module bases -------------------------------------------------
+#define SS_STATUS_BASE      0x00
+#define SS_NEOPIXEL_BASE    0x0E
+#define SS_KEYPAD_BASE      0x10
 
-#define SEESAW_NEOPIXEL_BASE      0x0E
-#define SEESAW_NEOPIXEL_PIN       0x01
-#define SEESAW_NEOPIXEL_SPEED     0x02
-#define SEESAW_NEOPIXEL_BUF_LEN   0x03
-#define SEESAW_NEOPIXEL_BUF       0x04
-#define SEESAW_NEOPIXEL_SHOW      0x05
+// STATUS functions
+#define SS_STATUS_HW_ID     0x01
+#define SS_STATUS_SWRST     0x7F
+#define SS_HW_ID_SAMD09     0x55   // NeoTrellis uses a SAMD09
 
-#define SEESAW_KEYPAD_BASE        0x10
-#define SEESAW_KEYPAD_EVENT       0x01
-#define SEESAW_KEYPAD_INTENSET    0x02
-#define SEESAW_KEYPAD_COUNT       0x04
-#define SEESAW_KEYPAD_FIFO        0x10
+// NEOPIXEL functions
+#define SS_NEO_PIN          0x01
+#define SS_NEO_SPEED        0x02
+#define SS_NEO_BUF_LENGTH   0x03
+#define SS_NEO_BUF          0x04
+#define SS_NEO_SHOW         0x05
+#define NEO_PIN_ON_SEESAW   3      // internal to the seesaw, NOT a Proton pin
 
-#define EDGE_FALLING              2
-#define EDGE_RISING               3
+// KEYPAD functions
+#define SS_KEYPAD_EVENT     0x01
+#define SS_KEYPAD_INTENSET  0x02
+#define SS_KEYPAD_COUNT     0x04
+#define SS_KEYPAD_FIFO      0x10
 
-#define NEOPIXEL_SEESAW_PIN       3      /* internal seesaw pin driving the LEDs */
-#define NUM_PIXELS                16
-#define PIXEL_BUF_BYTES           (NUM_PIXELS * 3)  /* 48, GRB */
+// Edge codes (2 low bits of an event, and used when enabling events)
+#define EDGE_FALLING        2      // release
+#define EDGE_RISING         3      // press
 
-#define SEESAW_READ_DELAY_US      500    /* seesaw needs time between reg-select and read */
+// Bytes per FIFO event. The Adafruit library reads 1 byte per event.
+// Course notes say 4 (first byte meaningful). If presses decode wrong or
+// you see phantom events, change this to 4.
+#define NEOTRELLIS_EVENT_BYTES 1
 
-static uint8_t pix_buf[PIXEL_BUF_BYTES];   /* staged colours, GRB order */
+#define READ_DELAY_US       500
+#define FIFO_DELAY_US       1000
+#define I2C_TIMEOUT_US      50000   // seesaw clock-stretches; be generous
+#define PIXEL_BYTES         (NEOTRELLIS_NUM_PADS * 3)   // 48
+#define NEO_CHUNK           24     // pixel bytes per I2C write (keep < 32 total)
 
-/* ---- logical key (0..15, row-major) <-> seesaw key number ---- */
-static inline uint8_t logical_to_seesaw(uint8_t x) { return (uint8_t)((x / 4) * 8 + (x % 4)); }
-static inline uint8_t seesaw_to_logical(uint8_t x) { return (uint8_t)((x / 8) * 4 + (x % 8)); }
+static i2c_inst_t *s_i2c;
+static uint        s_int_pin;
+static uint8_t     s_brightness = 40;
+static uint8_t     s_pixels[PIXEL_BYTES];   // GRB order, what seesaw expects
 
-/* ---- low-level seesaw I2C ---- */
-static bool seesaw_write(uint8_t base, uint8_t reg, const uint8_t *data, uint8_t len) {
-    uint8_t buf[2 + 20];
-    if (len > 20) return false;
+// ---- low-level seesaw helpers -------------------------------------------
+
+static bool ss_write(uint8_t base, uint8_t reg, const uint8_t *data, size_t len) {
+    uint8_t buf[2 + 32];
+    if (len > 32) return false;
     buf[0] = base;
     buf[1] = reg;
-    if (data && len) memcpy(buf + 2, data, len);
-    int w = i2c_write_blocking(TRELLIS_I2C_INST, TRELLIS_I2C_ADDR, buf, (size_t)(2 + len), false);
-    return w == (int)(2 + len);
+    if (len) memcpy(&buf[2], data, len);
+    int n = i2c_write_timeout_us(s_i2c, NEOTRELLIS_ADDR, buf, 2 + len, false, I2C_TIMEOUT_US);
+    return n == (int)(2 + len);
 }
 
-static bool seesaw_read(uint8_t base, uint8_t reg, uint8_t *out, uint8_t len) {
-    uint8_t sel[2] = { base, reg };
-    if (i2c_write_blocking(TRELLIS_I2C_INST, TRELLIS_I2C_ADDR, sel, 2, false) != 2) {
+static bool ss_write8(uint8_t base, uint8_t reg, uint8_t value) {
+    return ss_write(base, reg, &value, 1);
+}
+
+static bool ss_read(uint8_t base, uint8_t reg, uint8_t *out, size_t len, uint32_t delay_us) {
+    uint8_t cmd[2] = { base, reg };
+    if (i2c_write_timeout_us(s_i2c, NEOTRELLIS_ADDR, cmd, 2, false, I2C_TIMEOUT_US) != 2)
         return false;
-    }
-    sleep_us(SEESAW_READ_DELAY_US);
-    return i2c_read_blocking(TRELLIS_I2C_INST, TRELLIS_I2C_ADDR, out, len, false) == (int)len;
+    sleep_us(delay_us);
+    return i2c_read_timeout_us(s_i2c, NEOTRELLIS_ADDR, out, len, false, I2C_TIMEOUT_US) == (int)len;
 }
 
-/* ===== public API ===== */
-bool neotrellis_init(void) {
-    /* I2C bus */
-    i2c_init(TRELLIS_I2C_INST, TRELLIS_I2C_BAUD);
-    gpio_set_function(TRELLIS_SDA_PIN, GPIO_FUNC_I2C);
-    gpio_set_function(TRELLIS_SCL_PIN, GPIO_FUNC_I2C);
-    gpio_pull_up(TRELLIS_SDA_PIN);   /* board has its own pull-ups; harmless */
-    gpio_pull_up(TRELLIS_SCL_PIN);
+// seesaw key numbers are not 0..15: rows are spaced by 8.
+// pad 0..15 (row-major)  <->  key {0,1,2,3, 8,9,10,11, 16,...,19, 24,...,27}
+static inline uint8_t pad_to_key(uint8_t pad) { return (uint8_t)((pad / 4) * 8 + (pad % 4)); }
 
-    /* INT pin: seesaw drives it LOW on an event, HIGH when idle */
-    gpio_init(TRELLIS_INT_PIN);
-    gpio_set_dir(TRELLIS_INT_PIN, GPIO_IN);
-    gpio_pull_up(TRELLIS_INT_PIN);
+static inline int key_to_pad(uint8_t key) {
+    if ((key % 8) > 3 || key > 27) return -1;   // not a real pad
+    return (key / 8) * 4 + (key % 8);
+}
 
-    sleep_ms(50);                               /* let the seesaw power up */
+// ---- public API ----------------------------------------------------------
 
-    /* Software reset, then wait for it to reboot */
-    uint8_t ff = 0xFF;
-    seesaw_write(SEESAW_STATUS_BASE, SEESAW_STATUS_SWRST, &ff, 1);
-    sleep_ms(500);
+bool neotrellis_init(i2c_inst_t *i2c, uint sda_pin, uint scl_pin, uint int_pin) {
+    s_i2c = i2c;
+    s_int_pin = int_pin;
 
-    /* Status check (course: not obviously critical, but do it anyway) */
+    // I2C at 100 kHz. The NeoTrellis has its own pull-ups to 3.3 V.
+    i2c_init(s_i2c, 100 * 1000);
+    gpio_set_function(sda_pin, GPIO_FUNC_I2C);
+    gpio_set_function(scl_pin, GPIO_FUNC_I2C);
+    gpio_pull_up(sda_pin);   // RP2350 pads default to pull-down; don't fight the board's pull-ups
+    gpio_pull_up(scl_pin);
+
+    // INT is active-low; idle high.
+    gpio_init(int_pin);
+    gpio_set_dir(int_pin, GPIO_IN);
+    gpio_pull_up(int_pin);
+
+    // 1. Let seesaw boot.
+    sleep_ms(50);
+
+    // 2. Software reset, then give it time to come back.
+    ss_write8(SS_STATUS_BASE, SS_STATUS_SWRST, 0xFF);
+    sleep_ms(100);
+
+    // 3. Status check: HW ID should read 0x55 (SAMD09).
     uint8_t hw_id = 0;
-    if (seesaw_read(SEESAW_STATUS_BASE, SEESAW_STATUS_HW_ID, &hw_id, 1)) {
-        printf("NeoTrellis seesaw HW ID = 0x%02X (expect 0x%02X)\n", hw_id, SEESAW_HW_ID_SAMD09);
-    } else {
-        printf("NeoTrellis: no I2C response at 0x%02X - check wiring/address\n", TRELLIS_I2C_ADDR);
-        return false;
+    if (!ss_read(SS_STATUS_BASE, SS_STATUS_HW_ID, &hw_id, 1, READ_DELAY_US)) return false;
+    if (hw_id != SS_HW_ID_SAMD09) return false;
+
+    // 4-5. NeoPixels: which seesaw pin, 800 kHz, buffer = 16 * 3 = 48 bytes.
+    ss_write8(SS_NEOPIXEL_BASE, SS_NEO_PIN, NEO_PIN_ON_SEESAW);
+    ss_write8(SS_NEOPIXEL_BASE, SS_NEO_SPEED, 1);
+    uint8_t len_be[2] = { 0, PIXEL_BYTES };      // big-endian uint16
+    ss_write(SS_NEOPIXEL_BASE, SS_NEO_BUF_LENGTH, len_be, 2);
+
+    // 6. Status check again (course found init unreliable without it).
+    ss_read(SS_STATUS_BASE, SS_STATUS_HW_ID, &hw_id, 1, READ_DELAY_US);
+
+    // Keypad: enable press + release events on every pad.
+    // Event byte = [key, flags]; flags bit0 = enable, bit(1+edge) = edge.
+    for (uint8_t pad = 0; pad < NEOTRELLIS_NUM_PADS; pad++) {
+        uint8_t rise[2] = { pad_to_key(pad), (uint8_t)(0x01 | (1u << (1 + EDGE_RISING))) };
+        uint8_t fall[2] = { pad_to_key(pad), (uint8_t)(0x01 | (1u << (1 + EDGE_FALLING))) };
+        ss_write(SS_KEYPAD_BASE, SS_KEYPAD_EVENT, rise, 2);
+        ss_write(SS_KEYPAD_BASE, SS_KEYPAD_EVENT, fall, 2);
     }
+    // Make seesaw pull INT low when the FIFO has events.
+    ss_write8(SS_KEYPAD_BASE, SS_KEYPAD_INTENSET, 0x01);
 
-    /* NeoPixel setup */
-    uint8_t pin = NEOPIXEL_SEESAW_PIN;
-    seesaw_write(SEESAW_NEOPIXEL_BASE, SEESAW_NEOPIXEL_PIN, &pin, 1);
-    uint8_t speed = 1;  /* 1 = 800 kHz */
-    seesaw_write(SEESAW_NEOPIXEL_BASE, SEESAW_NEOPIXEL_SPEED, &speed, 1);
-    uint8_t len_be[2] = { (uint8_t)(PIXEL_BUF_BYTES >> 8), (uint8_t)(PIXEL_BUF_BYTES & 0xFF) };
-    seesaw_write(SEESAW_NEOPIXEL_BASE, SEESAW_NEOPIXEL_BUF_LEN, len_be, 2);
-
-    /* Keypad: enable press (rising) + release (falling) on all 16 keys */
-    for (uint8_t k = 0; k < NUM_PIXELS; k++) {
-        uint8_t sk = logical_to_seesaw(k);
-        uint8_t rising[2]  = { sk, (uint8_t)((1 << (EDGE_RISING + 1)) | 1) };   /* 0x11 */
-        uint8_t falling[2] = { sk, (uint8_t)((1 << (EDGE_FALLING + 1)) | 1) };  /* 0x09 */
-        seesaw_write(SEESAW_KEYPAD_BASE, SEESAW_KEYPAD_EVENT, rising, 2);
-        seesaw_write(SEESAW_KEYPAD_BASE, SEESAW_KEYPAD_EVENT, falling, 2);
-    }
-    uint8_t one = 1;
-    seesaw_write(SEESAW_KEYPAD_BASE, SEESAW_KEYPAD_INTENSET, &one, 1);  /* enable INT */
-
-    /* Clear LEDs */
-    memset(pix_buf, 0, sizeof(pix_buf));
-    neotrellis_show();
-    return true;
+    // Drain anything left over from power-up, start dark.
+    neotrellis_event_t junk[8];
+    while (neotrellis_pending() && neotrellis_read_events(junk, 8) > 0) {}
+    neotrellis_fill(0, 0, 0);
+    return neotrellis_show();
 }
 
-bool neotrellis_interrupt_pending(void) {
-    return gpio_get(TRELLIS_INT_PIN) == 0;   /* active-low */
+void neotrellis_set_brightness(uint8_t brightness) { s_brightness = brightness; }
+
+void neotrellis_set_pixel(uint8_t pad, uint8_t r, uint8_t g, uint8_t b) {
+    if (pad >= NEOTRELLIS_NUM_PADS) return;
+    uint8_t *p = &s_pixels[pad * 3];
+    p[0] = (uint8_t)((g * s_brightness) / 255);   // seesaw NeoPixels are GRB
+    p[1] = (uint8_t)((r * s_brightness) / 255);
+    p[2] = (uint8_t)((b * s_brightness) / 255);
 }
 
-int neotrellis_read_events(trellis_event_t *out, int max_events) {
+void neotrellis_fill(uint8_t r, uint8_t g, uint8_t b) {
+    for (uint8_t i = 0; i < NEOTRELLIS_NUM_PADS; i++) neotrellis_set_pixel(i, r, g, b);
+}
+
+bool neotrellis_show(void) {
+    // 7. Write the pixel buffer in chunks: [offset_hi, offset_lo, bytes...]
+    for (uint16_t off = 0; off < PIXEL_BYTES; off += NEO_CHUNK) {
+        uint16_t n = (PIXEL_BYTES - off < NEO_CHUNK) ? (PIXEL_BYTES - off) : NEO_CHUNK;
+        uint8_t buf[2 + NEO_CHUNK];
+        buf[0] = (uint8_t)(off >> 8);
+        buf[1] = (uint8_t)(off & 0xFF);
+        memcpy(&buf[2], &s_pixels[off], n);
+        if (!ss_write(SS_NEOPIXEL_BASE, SS_NEO_BUF, buf, 2 + n)) return false;
+    }
+    // 8. SHOW latches the buffer onto the LEDs.
+    return ss_write(SS_NEOPIXEL_BASE, SS_NEO_SHOW, NULL, 0);
+}
+
+bool neotrellis_pending(void) { return !gpio_get(s_int_pin); }
+
+int neotrellis_read_events(neotrellis_event_t *out, int max) {
     uint8_t count = 0;
-    if (!seesaw_read(SEESAW_KEYPAD_BASE, SEESAW_KEYPAD_COUNT, &count, 1)) {
-        return 0;
-    }
+    if (!ss_read(SS_KEYPAD_BASE, SS_KEYPAD_COUNT, &count, 1, READ_DELAY_US)) return 0;
     if (count == 0) return 0;
-    if (count > 8) count = 8;                 /* FIFO depth */
-    if (count > max_events) count = (uint8_t)max_events;
+    if (count > 8) count = 8;                       // FIFO holds 8
 
-    /* Standard seesaw: one byte per event. If your course's firmware returns
-     * 4 bytes per event (see the guide), read count*4 bytes and step by 4. */
-    uint8_t fifo[8];
-    if (!seesaw_read(SEESAW_KEYPAD_BASE, SEESAW_KEYPAD_FIFO, fifo, count)) {
+    uint8_t raw[8 * NEOTRELLIS_EVENT_BYTES];
+    if (!ss_read(SS_KEYPAD_BASE, SS_KEYPAD_FIFO, raw, count * NEOTRELLIS_EVENT_BYTES, FIFO_DELAY_US))
         return 0;
-    }
 
     int n = 0;
-    for (uint8_t i = 0; i < count; i++) {
-        uint8_t b = fifo[i];
-        uint8_t sk = (uint8_t)(b >> 2);       /* seesaw key number */
-        uint8_t edge = (uint8_t)(b & 0x03);
-        out[n].key = seesaw_to_logical(sk);   /* 0..15 */
+    for (int i = 0; i < count && n < max; i++) {
+        uint8_t b = raw[i * NEOTRELLIS_EVENT_BYTES];   // only the first byte matters
+        uint8_t edge = b & 0x03;
+        int pad = key_to_pad(b >> 2);
+        if (pad < 0) continue;                          // padding / garbage
+        if (edge != EDGE_RISING && edge != EDGE_FALLING) continue;
+        out[n].pad = (uint8_t)pad;
         out[n].pressed = (edge == EDGE_RISING);
         n++;
     }
     return n;
-}
-
-void neotrellis_set_pixel(uint8_t key, uint8_t r, uint8_t g, uint8_t b) {
-    if (key >= NUM_PIXELS) return;
-    uint16_t off = (uint16_t)key * 3;
-    pix_buf[off + 0] = g;   /* NeoTrellis NeoPixels are GRB - swap if colours look wrong */
-    pix_buf[off + 1] = r;
-    pix_buf[off + 2] = b;
-}
-
-void neotrellis_fill(uint8_t r, uint8_t g, uint8_t b) {
-    for (uint8_t k = 0; k < NUM_PIXELS; k++) neotrellis_set_pixel(k, r, g, b);
-}
-
-void neotrellis_show(void) {
-    const uint8_t CHUNK = 16;
-    for (uint16_t off = 0; off < PIXEL_BUF_BYTES; off += CHUNK) {
-        uint8_t n = (uint8_t)((PIXEL_BUF_BYTES - off > CHUNK) ? CHUNK : (PIXEL_BUF_BYTES - off));
-        uint8_t payload[2 + 16];
-        payload[0] = (uint8_t)(off >> 8);
-        payload[1] = (uint8_t)(off & 0xFF);
-        memcpy(payload + 2, pix_buf + off, n);
-        seesaw_write(SEESAW_NEOPIXEL_BASE, SEESAW_NEOPIXEL_BUF, payload, (uint8_t)(2 + n));
-    }
-    seesaw_write(SEESAW_NEOPIXEL_BASE, SEESAW_NEOPIXEL_SHOW, NULL, 0);
 }

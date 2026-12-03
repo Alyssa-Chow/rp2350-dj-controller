@@ -16,12 +16,13 @@ typedef enum { MODE_HOTCUE = 0, MODE_LOOP, MODE_FX, MODE_MIXER, MODE_COUNT } mod
 
 static const char *MODE_NAME[MODE_COUNT] = { "HOTCUE", "LOOP", "FX", "MIXER" };
 
-/* Dim LED base colours per mode (keep low to limit NeoPixel current) */
+/* Full-range LED base colours per mode. The NeoTrellis driver scales every
+ * pixel by its global brightness (set to ~40 in main), so pass full values. */
 static const uint8_t MODE_RGB[MODE_COUNT][3] = {
-    {0,  0,  40},   /* HOTCUE  - blue   */
-    {0,  40, 0 },   /* LOOP    - green  */
-    {40, 0,  40},   /* FX      - magenta*/
-    {40, 20, 0 },   /* MIXER   - amber  */
+    {0,   0,   255},  /* HOTCUE  - blue    */
+    {0,   255, 0  },  /* LOOP    - green   */
+    {255, 0,   255},  /* FX      - magenta */
+    {255, 160, 0  },  /* MIXER   - amber   */
 };
 
 /* TFT banner colour per mode */
@@ -31,8 +32,8 @@ static mode_t g_mode = MODE_HOTCUE;
 
 static void stage_base_leds(void) {
     for (uint8_t k = 0; k < 16; k++) {
-        if (k == MODE_SWITCH_KEY)      neotrellis_set_pixel(k, 40, 40, 40); /* white */
-        else if (k == AUDIO_KEY)       neotrellis_set_pixel(k, 0, 40, 40);  /* cyan  */
+        if (k == MODE_SWITCH_KEY)      neotrellis_set_pixel(k, 255, 255, 255); /* white */
+        else if (k == AUDIO_KEY)       neotrellis_set_pixel(k, 0, 255, 255);   /* cyan  */
         else neotrellis_set_pixel(k, MODE_RGB[g_mode][0], MODE_RGB[g_mode][1], MODE_RGB[g_mode][2]);
     }
 }
@@ -57,9 +58,9 @@ void modes_handle_key(uint8_t key, bool pressed) {
     if (key == AUDIO_KEY) {
         if (pressed) {
             audio_request_play(0);
-            neotrellis_set_pixel(key, 0, 120, 120);   /* bright cyan flash */
+            neotrellis_set_pixel(key, 255, 255, 255); /* white flash */
         } else {
-            neotrellis_set_pixel(key, 0, 40, 40);     /* back to base */
+            neotrellis_set_pixel(key, 0, 255, 255);   /* back to cyan base */
         }
         return;
     }
@@ -68,7 +69,7 @@ void modes_handle_key(uint8_t key, bool pressed) {
     uint8_t note = (uint8_t)(NOTE_BASE + g_mode * 16 + key);
     if (pressed) {
         midi_send_note_on(note, 127);
-        neotrellis_set_pixel(key, 120, 120, 120);     /* bright white while held */
+        neotrellis_set_pixel(key, 255, 255, 255);     /* bright white while held */
     } else {
         midi_send_note_off(note);
         neotrellis_set_pixel(key, MODE_RGB[g_mode][0], MODE_RGB[g_mode][1], MODE_RGB[g_mode][2]);

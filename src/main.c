@@ -1,12 +1,12 @@
 // Voltage Drop - Team 14 - integrated firmware
 //
 // core0 (this file): USB MIDI + NeoTrellis (I2C) + pots (ADC) + TFT (SPI1)
-// core1 (audio_core1.c): SD card (SPI0) + WAV playback over PWM
+// core1 (audio_core1.c): SD card (SPI0) read - audio plays through the computer
 //
 // Objectives covered:
 //   1) USB MIDI   -> midi_usb.c / usb_descriptors.c  (device "Voltage Drop")
-//   2) SPI SD     -> sd_reader.c + wav_player.c on core1
-//   3) I2C        -> neotrellis.c (seesaw keypad + NeoPixels)
+//   2) SPI SD     -> sd_reader.c on core1 (reads a .wav header; no onboard audio)
+//   3) I2C        -> neotrellis.c (Alyssa's tested seesaw driver)
 //   4) SPI TFT    -> tft.c  (mode + pot-value display)
 //
 // Debug printf goes to UART0 (picoprobe), NOT USB, because USB is the MIDI
@@ -33,8 +33,12 @@ int main(void) {
     pots_init();
     printf("Pots init done (%d channels)\n", NUM_POTS);
 
-    bool trellis_ok = neotrellis_init();
+    /* Alyssa's driver takes the I2C instance + pins. Set these in hw_config.h
+       to match how the NeoTrellis is actually wired. */
+    bool trellis_ok = neotrellis_init(TRELLIS_I2C_INST, TRELLIS_SDA_PIN,
+                                      TRELLIS_SCL_PIN, TRELLIS_INT_PIN);
     printf("NeoTrellis init %s\n", trellis_ok ? "OK" : "FAILED");
+    neotrellis_set_brightness(40);   /* dim: 16 pixels full white can pull ~1 A */
 
     midi_usb_init();
     printf("USB MIDI init done - waiting for host\n");
@@ -43,7 +47,7 @@ int main(void) {
 
     modes_init();                /* initial LEDs + TFT */
 
-    trellis_event_t ev[16];
+    neotrellis_event_t ev[8];
     absolute_time_t next_pot = get_absolute_time();
     absolute_time_t next_tft = get_absolute_time();
 
@@ -51,10 +55,10 @@ int main(void) {
         midi_usb_task();         /* tud_task - must run often */
 
         /* NeoTrellis: read keys when the INT pin fires */
-        if (trellis_ok && neotrellis_interrupt_pending()) {
-            int n = neotrellis_read_events(ev, 16);
+        if (trellis_ok && neotrellis_pending()) {
+            int n = neotrellis_read_events(ev, 8);
             for (int i = 0; i < n; i++) {
-                modes_handle_key(ev[i].key, ev[i].pressed);
+                modes_handle_key(ev[i].pad, ev[i].pressed);
             }
             neotrellis_show();   /* push staged LED changes once per batch */
         }

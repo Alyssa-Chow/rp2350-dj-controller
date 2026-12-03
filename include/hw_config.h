@@ -18,7 +18,7 @@
  *   Debug console     UART0  TX=GPIO0  RX=GPIO1      (picoprobe reads this)
  *   SD card           SPI0   SCK=2 MOSI=3 MISO=4 CS=5
  *   Audio out         PWM    GPIO6  -> RC low-pass -> amp -> speaker
- *   NeoTrellis        I2C0   SDA=8 SCL=9   INT=7
+ *   NeoTrellis        I2C0   SDA=28 SCL=29  INT=30   (Alyssa's tested wiring)
  *   TFT display       SPI1   SCK=10 MOSI=11 MISO=12 CS=13 DC=14 RST=15 BL=16
  *   Pots (ADC)        ADC0..5 on GPIO40..45  (RP2350B ADC pins are GPIO40-47)
  * ========================================================================== */
@@ -32,16 +32,18 @@
 #define SD_SPI_BAUD_SLOW    (400 * 1000)        /* 400 kHz for SD init */
 #define SD_SPI_BAUD_FAST    (12 * 1000 * 1000)  /* 12 MHz for data reads */
 
-/* ---------------- Audio PWM output ---------------- */
-#define AUDIO_PWM_PIN       6
+/* ---------------- Audio ----------------
+ * Audio plays through the COMPUTER (Mixxx over USB MIDI); there is no onboard
+ * audio output. AUDIO_PWM_PIN is unused now - left here for reference and in
+ * case you ever re-enable the PWM player. GPIO6 is therefore free. */
+#define AUDIO_PWM_PIN       6   /* unused */
 
-/* ---------------- NeoTrellis (I2C0) ---------------- */
+/* ---------------- NeoTrellis (I2C0) - Alyssa's tested wiring ---------------- */
 #define TRELLIS_I2C_INST    i2c0
-#define TRELLIS_SDA_PIN     8
-#define TRELLIS_SCL_PIN     9
-#define TRELLIS_INT_PIN     7
-#define TRELLIS_I2C_BAUD    (400 * 1000)        /* 400 kHz I2C */
-#define TRELLIS_I2C_ADDR    0x2E                /* seesaw default, no jumpers */
+#define TRELLIS_SDA_PIN     28
+#define TRELLIS_SCL_PIN     29
+#define TRELLIS_INT_PIN     30
+/* Note: the driver itself fixes the I2C speed (100 kHz) and address (0x2E). */
 
 /* ---------------- TFT display (SPI1) ---------------- */
 #define TFT_SPI_INST        spi1
