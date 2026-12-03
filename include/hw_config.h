@@ -5,20 +5,64 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include "hardware/spi.h"
+#include "hardware/i2c.h"
 
-/* ---------------- SD Card SPI Pins (Update to match Proton wiring) ---------------- */
+/* ============================================================================
+ * Voltage Drop - central pin map (RP2350B "Proton")
+ *
+ * One place for every pin. Confirm each against the actual Proton pinout and
+ * your PCB before building. No two peripherals share a pin here.
+ *
+ *   Peripheral        Bus / pins
+ *   ----------------  -----------------------------------------------------
+ *   Debug console     UART0  TX=GPIO0  RX=GPIO1      (picoprobe reads this)
+ *   SD card           SPI0   SCK=2 MOSI=3 MISO=4 CS=5
+ *   Audio out         PWM    GPIO6  -> RC low-pass -> amp -> speaker
+ *   NeoTrellis        I2C0   SDA=8 SCL=9   INT=7
+ *   TFT display       SPI1   SCK=10 MOSI=11 MISO=12 CS=13 DC=14 RST=15 BL=16
+ *   Pots (ADC)        ADC0..5 on GPIO40..45  (RP2350B ADC pins are GPIO40-47)
+ * ========================================================================== */
+
+/* ---------------- SD Card (SPI0) ---------------- */
 #define SD_SPI_INST         spi0
 #define SD_SPI_SCK_PIN      2
 #define SD_SPI_MOSI_PIN     3
 #define SD_SPI_MISO_PIN     4
 #define SD_SPI_CS_PIN       5
-#define SD_SPI_BAUD_SLOW    (400 * 1000)       /* 400 kHz for SD init */
-#define SD_SPI_BAUD_FAST    (12 * 1000 * 1000) /* 12 MHz for data reads */
+#define SD_SPI_BAUD_SLOW    (400 * 1000)        /* 400 kHz for SD init */
+#define SD_SPI_BAUD_FAST    (12 * 1000 * 1000)  /* 12 MHz for data reads */
 
-/* ---------------- Audio PWM Output Pin (Update to match Proton wiring) ------------- */
+/* ---------------- Audio PWM output ---------------- */
 #define AUDIO_PWM_PIN       6
 
-/* ---------------- no-OS-FatFS Required Hardware Callbacks ----------------------- */
+/* ---------------- NeoTrellis (I2C0) ---------------- */
+#define TRELLIS_I2C_INST    i2c0
+#define TRELLIS_SDA_PIN     8
+#define TRELLIS_SCL_PIN     9
+#define TRELLIS_INT_PIN     7
+#define TRELLIS_I2C_BAUD    (400 * 1000)        /* 400 kHz I2C */
+#define TRELLIS_I2C_ADDR    0x2E                /* seesaw default, no jumpers */
+
+/* ---------------- TFT display (SPI1) ---------------- */
+#define TFT_SPI_INST        spi1
+#define TFT_SCK_PIN         10
+#define TFT_MOSI_PIN        11
+#define TFT_MISO_PIN        12      /* usually unused for a write-only UI */
+#define TFT_CS_PIN          13
+#define TFT_DC_PIN          14
+#define TFT_RST_PIN         15
+#define TFT_BL_PIN          16      /* backlight; tie high if you don't control it */
+#define TFT_SPI_BAUD        (24 * 1000 * 1000)  /* 24 MHz */
+
+/* ---------------- Potentiometers (ADC) ----------------
+ * On the RP2350B, ADC0..7 are GPIO40..47. adc_select_input(n) selects ADCn,
+ * which is physical pin GPIO(40+n). If your board is RP2350A, ADC0..3 are
+ * GPIO26..29 instead - change ADC_POT_GPIO_BASE to 26.
+ */
+#define ADC_POT_GPIO_BASE   40      /* GPIO of ADC channel 0 (40 on RP2350B, 26 on A) */
+#define NUM_POTS            6       /* 4 rotary + 2 slide (set to your count) */
+
+/* ---------------- no-OS-FatFS required callbacks ---------------- */
 size_t sd_get_num(void);
 void *sd_get_by_num(size_t num);
 size_t spi_get_num(void);
