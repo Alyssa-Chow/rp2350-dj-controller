@@ -47,6 +47,7 @@ int main(void) {
     neotrellis_event_t ev[8];
     absolute_time_t next_pot = get_absolute_time();
     absolute_time_t next_tft = get_absolute_time();
+    absolute_time_t next_mq  = get_absolute_time();
 
     while (true) {
         midi_usb_task();         // service usb, run often
@@ -77,6 +78,12 @@ int main(void) {
         if (absolute_time_diff_us(get_absolute_time(), next_tft) <= 0) {
             next_tft = make_timeout_time_ms(100);
             modes_update_bars();
+        }
+
+        // scroll the track name ~5 chars/sec
+        if (absolute_time_diff_us(get_absolute_time(), next_mq) <= 0) {
+            next_mq = make_timeout_time_ms(200);
+            modes_marquee_tick();
         }
     }
 }

@@ -31,9 +31,10 @@ core0. core0 asks for a track by pushing a number through the inter-core FIFO.
 4. ~10 Hz: redraw changed pot bars on the TFT.
 
 ### Pads and modes
-- Pads 0-13 send MIDI notes. note = 36 + mode*16 + pad, so each mode sends a different note.
-- Pad 15 cycles the mode: HOTCUE (blue) -> LOOP (green) -> FX (magenta) -> MIXER (amber).
-- Pad 14 plays a WAV from the SD card over the speaker.
+- Pads 0-11 send MIDI notes. note = 36 + mode*16 + pad, so each mode sends a different note.
+- Pad 15 toggles the mode: HOTCUE (blue) <-> LOOP (green). Both are mapped in Mixxx.
+- Pad 14 plays a WAV from the SD card over the speaker, and shows the filename on the TFT.
+- Pads 12 and 13 are dedicated play/pause for deck 1 and deck 2 (green = playing, red = paused), the same in every mode.
 - Pots send CC 1-6.
 
 The Mixxx mapping (`Voltage-Drop.midi.xml`) wires HOTCUE mode to deck 1, LOOP

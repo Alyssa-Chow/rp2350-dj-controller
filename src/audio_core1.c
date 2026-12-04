@@ -20,6 +20,11 @@ static const char *TRACKS[] = {
 };
 #define NUM_TRACKS (sizeof(TRACKS) / sizeof(TRACKS[0]))
 
+const char *audio_track_name(uint8_t idx) {
+    if (idx >= NUM_TRACKS) return NULL;
+    return TRACKS[idx];
+}
+
 static void core1_entry(void) {
     wav_player_init(AUDIO_PWM_PIN);        // pwm audio out
 

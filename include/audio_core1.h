@@ -10,4 +10,7 @@
 void audio_core1_start(void);
 void audio_request_play(uint8_t track_index);   // play a track over pwm
 
+// filename for a track index (NULL if out of range), for the tft display
+const char *audio_track_name(uint8_t idx);
+
 #endif /* AUDIO_CORE1_H */

@@ -13,4 +13,6 @@ void modes_handle_key(uint8_t key, bool pressed);   // stage led changes for a k
 void modes_refresh_tft(void);                       // redraw banner + bars
 void modes_update_bars(void);                       // redraw only changed pot bars
 
+void modes_marquee_tick(void);                      // advance the scrolling track name
+
 #endif /* MODES_H */
