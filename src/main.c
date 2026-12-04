@@ -22,7 +22,7 @@ int main(void) {
     sd_reader_list_dir("");
 
     /* Replace "test.wav" with a file on your SD card */
-    wav_player_play_file("test.wav");
+    wav_player_play_file("audioclubz-audio-club-hyper-techno-2-319836.wav");
 
     while (true) {
         tight_loop_contents();

@@ -23,6 +23,11 @@ static uint32_t read_u32_le(const uint8_t *p) {
 
 bool wav_player_init(uint32_t pwm_gpio) {
     gpio_set_function(pwm_gpio, GPIO_FUNC_PWM);
+
+    //NEWAKC
+    gpio_set_drive_strength(pwm_gpio, GPIO_DRIVE_STRENGTH_12MA);
+    gpio_set_slew_rate(pwm_gpio, GPIO_SLEW_RATE_FAST);
+
     g_pwm_slice = pwm_gpio_to_slice_num(pwm_gpio);
     g_pwm_chan = pwm_gpio_to_channel(pwm_gpio);
 
@@ -32,6 +37,9 @@ bool wav_player_init(uint32_t pwm_gpio) {
     pwm_config_set_clkdiv(&cfg, 1.0f);
     pwm_config_set_wrap(&cfg, g_pwm_wrap);
     pwm_init(g_pwm_slice, &cfg, true);
+
+    //NEWAKC
+    pwm_set_clkdiv(g_pwm_slice, 8.0f);
 
     /* Mid-scale idle level (128/255) */
     pwm_set_chan_level(g_pwm_slice, g_pwm_chan, g_pwm_wrap / 2);
