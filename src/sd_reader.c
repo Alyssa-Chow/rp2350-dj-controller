@@ -10,7 +10,7 @@ bool sd_reader_mount(sd_reader_t *reader, const char *drive_path) {
     }
     const char *path = (drive_path != NULL) ? drive_path : "";
 
-    /* opt = 1 mounts immediately rather than deferring to first file access */
+    // opt=1 mounts now instead of on first file access
     FRESULT fr = f_mount(&reader->fs, path, 1);
     if (FR_OK != fr) {
         printf("SD mount failed (%d) on '%s'\n", fr, path);
@@ -82,7 +82,7 @@ bool sd_reader_read_file(const char *path,
             return false;
         }
         if (chunk_got == 0) {
-            break; /* EOF */
+            break; // eof
         }
         offset += chunk_got;
         total += chunk_got;
@@ -120,7 +120,7 @@ bool sd_reader_stream_file(const char *path,
             return false;
         }
         if (got == 0) {
-            break; /* EOF */
+            break; // eof
         }
         if (!on_chunk(scratch_buf, (size_t)got, user_ctx)) {
             printf("Stream stopped by callback\n");

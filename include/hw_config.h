@@ -7,62 +7,46 @@
 #include "hardware/spi.h"
 #include "hardware/i2c.h"
 
-/* ============================================================================
- * Voltage Drop - central pin map (RP2350B "Proton")
- *
- * One place for every pin. Confirm each against the actual Proton pinout and
- * your PCB before building. No two peripherals share a pin here.
- *
- *   Peripheral        Bus / pins
- *   ----------------  -----------------------------------------------------
- *   Debug console     UART0  TX=GPIO0  RX=GPIO1      (picoprobe reads this)
- *   SD card           SPI0   SCK=2 MOSI=3 MISO=4 CS=5
- *   Audio out         PWM    GPIO6  -> RC low-pass -> amp -> speaker
- *   NeoTrellis        I2C0   SDA=28 SCL=29  INT=30   (Alyssa's tested wiring)
- *   TFT display       SPI1   SCK=10 MOSI=11 MISO=12 CS=13 DC=14 RST=15 BL=16
- *   Pots (ADC)        ADC0..5 on GPIO40..45  (RP2350B ADC pins are GPIO40-47)
- * ========================================================================== */
+// central pin map (rp2350b "proton"). one place for every pin
+//
+//   debug uart   uart0  tx=0 rx=1  (picoprobe)
+//   sd card      spi0   sck=2 mosi=3 miso=4 cs=5
+//   audio out    pwm    gpio6 -> rc low-pass -> amp -> speaker
+//   neotrellis   i2c0   sda=28 scl=29 int=30
+//   tft          soft spi  sck=31 mosi=32 cs=33 dc=34 rst=35 bl=36
+//   pots         adc0..5 on gpio40..45
 
-/* ---------------- SD Card (SPI0) ---------------- */
+// sd card (spi0)
 #define SD_SPI_INST         spi0
 #define SD_SPI_SCK_PIN      2
 #define SD_SPI_MOSI_PIN     3
 #define SD_SPI_MISO_PIN     4
 #define SD_SPI_CS_PIN       5
-#define SD_SPI_BAUD_SLOW    (400 * 1000)        /* 400 kHz for SD init */
-#define SD_SPI_BAUD_FAST    (12 * 1000 * 1000)  /* 12 MHz for data reads */
+#define SD_SPI_BAUD_SLOW    (400 * 1000)        // 400 khz for sd init
+#define SD_SPI_BAUD_FAST    (12 * 1000 * 1000)  // 12 mhz for data
 
-/* ---------------- Audio PWM output ----------------
- * GPIO6 -> RC low-pass -> amp -> external speaker. The WAV player on core1
- * drives this pin to play tracks read from the SD card. */
+// audio pwm out: gpio6 -> rc low-pass -> amp -> speaker
 #define AUDIO_PWM_PIN       6
 
-/* ---------------- NeoTrellis (I2C0) - Alyssa's tested wiring ---------------- */
+// neotrellis (i2c0). driver fixes speed (100 khz) and address (0x2e)
 #define TRELLIS_I2C_INST    i2c0
 #define TRELLIS_SDA_PIN     28
 #define TRELLIS_SCL_PIN     29
 #define TRELLIS_INT_PIN     30
-/* Note: the driver itself fixes the I2C speed (100 kHz) and address (0x2E). */
 
-/* ---------------- TFT display (software / bit-bang SPI) ----------------
- * Driven by bit-banging in tft.c, so these can be ANY free GPIOs - they do NOT
- * have to be hardware-SPI pins. Wired on GPIO31-36. MISO is not used. */
+// tft display, bit-banged in tft.c so any gpios work. wired on gpio31-36
 #define TFT_SCK_PIN         31
 #define TFT_MOSI_PIN        32
 #define TFT_CS_PIN          33
 #define TFT_DC_PIN          34
 #define TFT_RST_PIN         35
-#define TFT_BL_PIN          36      /* backlight; firmware drives it high */
+#define TFT_BL_PIN          36      // backlight, driven high
 
-/* ---------------- Potentiometers (ADC) ----------------
- * On the RP2350B, ADC0..7 are GPIO40..47. adc_select_input(n) selects ADCn,
- * which is physical pin GPIO(40+n). If your board is RP2350A, ADC0..3 are
- * GPIO26..29 instead - change ADC_POT_GPIO_BASE to 26.
- */
-#define ADC_POT_GPIO_BASE   40      /* GPIO of ADC channel 0 (40 on RP2350B, 26 on A) */
-#define NUM_POTS            6       /* 4 rotary + 2 slide (set to your count) */
+// pots (adc). channel n = gpio(ADC_POT_GPIO_BASE + n)
+#define ADC_POT_GPIO_BASE   40      // adc0 on rp2350b
+#define NUM_POTS            6       // tft draws this many bars
 
-/* ---------------- no-OS-FatFS required callbacks ---------------- */
+// no-os-fatfs required callbacks
 size_t sd_get_num(void);
 void *sd_get_by_num(size_t num);
 size_t spi_get_num(void);

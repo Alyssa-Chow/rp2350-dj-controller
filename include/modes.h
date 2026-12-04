@@ -4,14 +4,13 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-/* Control-mode state machine. Pads 0..13 send MIDI notes that differ per mode
- * (note = 36 + mode*16 + pad), so Mixxx sees a different note per mode. Pad 15
- * cycles the mode; pad 14 triggers an SD audio sample. Pot CCs (handled in
- * pots.c) are the same in every mode. */
+// control-mode state machine. pads 0..13 send notes (note = 36 + mode*16 + pad),
+// pad 15 cycles the mode, pad 14 triggers an sd sample. pot ccs (pots.c) are the
+// same in every mode.
 
-void modes_init(void);                              /* stage LEDs + draw TFT, then show */
-void modes_handle_key(uint8_t key, bool pressed);   /* stages LED changes; caller calls show */
-void modes_refresh_tft(void);                       /* redraw the whole screen (banner + bars) */
-void modes_update_bars(void);                       /* cheap: redraw only pot bars that changed */
+void modes_init(void);                              // stage leds + draw tft
+void modes_handle_key(uint8_t key, bool pressed);   // stage led changes for a key
+void modes_refresh_tft(void);                       // redraw banner + bars
+void modes_update_bars(void);                       // redraw only changed pot bars
 
 #endif /* MODES_H */

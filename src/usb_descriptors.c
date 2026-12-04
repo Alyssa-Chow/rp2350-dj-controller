@@ -1,13 +1,10 @@
-// USB descriptors for the Voltage Drop MIDI device.
-// Adapted from TinyUSB's midi_test example. Edit the string descriptors to
-// rename the device.
+// usb descriptors for the voltage drop midi device
+// adapted from tinyusb midi_test example
 
 #include <string.h>
 #include "tusb.h"
 
-//--------------------------------------------------------------------+
-// Device Descriptor
-//--------------------------------------------------------------------+
+// device descriptor
 tusb_desc_device_t const desc_device = {
     .bLength            = sizeof(tusb_desc_device_t),
     .bDescriptorType    = TUSB_DESC_DEVICE,
@@ -16,7 +13,7 @@ tusb_desc_device_t const desc_device = {
     .bDeviceSubClass    = 0x00,
     .bDeviceProtocol    = 0x00,
     .bMaxPacketSize0    = CFG_TUD_ENDPOINT0_SIZE,
-    .idVendor           = 0xCafe,     // TinyUSB example VID - fine for a class project
+    .idVendor           = 0xCafe,     // tinyusb example vid
     .idProduct          = 0x4014,
     .bcdDevice          = 0x0100,
     .iManufacturer      = 0x01,
@@ -29,9 +26,7 @@ uint8_t const *tud_descriptor_device_cb(void) {
     return (uint8_t const *) &desc_device;
 }
 
-//--------------------------------------------------------------------+
-// Configuration Descriptor
-//--------------------------------------------------------------------+
+// configuration descriptor
 enum {
     ITF_NUM_MIDI = 0,
     ITF_NUM_MIDI_STREAMING,
@@ -53,14 +48,12 @@ uint8_t const *tud_descriptor_configuration_cb(uint8_t index) {
     return desc_fs_configuration;
 }
 
-//--------------------------------------------------------------------+
-// String Descriptors  -- "Voltage Drop" is the name Mixxx shows
-//--------------------------------------------------------------------+
+// string descriptors - "voltage drop" is the name mixxx shows
 char const *string_desc_arr[] = {
-    (const char[]){ 0x09, 0x04 },  // 0: language = English (0x0409)
-    "Team 14",                     // 1: Manufacturer
-    "Voltage Drop",                // 2: Product
-    "VD-0001",                     // 3: Serial
+    (const char[]){ 0x09, 0x04 },  // 0: language english
+    "Team 14",                     // 1: manufacturer
+    "Voltage Drop",                // 2: product
+    "VD-0001",                     // 3: serial
 };
 
 static uint16_t _desc_str[32];

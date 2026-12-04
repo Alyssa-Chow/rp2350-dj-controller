@@ -1,18 +1,15 @@
-// Objective 1 test — USB MIDI.
-// Minimal standalone demo: enumerates as the USB-MIDI device "Voltage Drop"
-// and continuously sends a Note On/Off and a ramping Control Change, so any
-// MIDI monitor (or Mixxx) shows live MIDI traffic — proving USB MIDI works.
-//
-// Build note: platformio.ini's build_src_filter compiles only this file +
-// midi_usb.c + usb_descriptors.c, and add_tinyusb.py compiles the TinyUSB
-// stack. Debug prints go to UART (picoprobe), since USB is the MIDI device.
+// objective 1 test - usb midi.
+// enumerates as "voltage drop" and sends a note on/off plus a ramping cc, so a
+// midi monitor or mixxx shows live traffic.
+// build_src_filter compiles only this + midi_usb.c + usb_descriptors.c, and
+// add_tinyusb.py builds the tinyusb stack.
 
 #include "pico/stdlib.h"
 #include "midi_usb.h"
 #include <stdio.h>
 
 int main(void) {
-    stdio_init_all();            // debug over UART (picoprobe)
+    stdio_init_all();            // uart debug
     sleep_ms(300);
     printf("\nObjective 1: USB MIDI test\n");
 
@@ -24,7 +21,7 @@ int main(void) {
     absolute_time_t next = get_absolute_time();
 
     while (true) {
-        midi_usb_task();         // service USB - must run often
+        midi_usb_task();         // service usb, run often
 
         if (midi_usb_ready()) {
             if (absolute_time_diff_us(get_absolute_time(), next) <= 0) {

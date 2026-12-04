@@ -6,12 +6,12 @@
 #include <stdbool.h>
 
 typedef struct {
-    uint16_t audio_format;   /* 1 = uncompressed PCM */
-    uint16_t num_channels;   /* 1 = mono, 2 = stereo */
-    uint32_t sample_rate;    /* e.g. 8000, 16000, 22050, 44100 */
-    uint16_t bits_per_sample;/* 8 or 16 */
-    uint32_t data_offset;    /* Byte offset where PCM samples begin */
-    uint32_t data_size;      /* Byte length of PCM sample data */
+    uint16_t audio_format;   // 1 = uncompressed pcm
+    uint16_t num_channels;   // 1 = mono, 2 = stereo
+    uint32_t sample_rate;    // e.g. 8000, 22050, 44100
+    uint16_t bits_per_sample;// 8 or 16
+    uint32_t data_offset;    // byte offset where pcm samples begin
+    uint32_t data_size;      // byte length of pcm sample data
 } wav_info_t;
 
 bool wav_player_init(uint32_t pwm_gpio);

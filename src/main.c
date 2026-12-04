@@ -1,16 +1,14 @@
-// Voltage Drop - Team 14 - integrated firmware
+// voltage drop - team 14
 //
-// core0 (this file): USB MIDI + NeoTrellis (I2C) + pots (ADC) + TFT (SPI1)
-// core1 (audio_core1.c): SD card (SPI0) read + WAV playback over PWM to a speaker
+// core0: usb midi + neotrellis (i2c) + pots (adc) + tft
+// core1 (audio_core1.c): sd read + wav playback over pwm
 //
-// Objectives covered:
-//   1) USB MIDI   -> midi_usb.c / usb_descriptors.c  (device "Voltage Drop")
-//   2) SPI SD     -> sd_reader.c + wav_player.c on core1 (plays .wav over PWM to a speaker)
-//   3) I2C        -> neotrellis.c (Alyssa's tested seesaw driver)
-//   4) SPI TFT    -> tft.c  (mode + pot-value display)
+// objective 1: usb midi     -> midi_usb.c, usb_descriptors.c
+// objective 2: sd over spi   -> sd_reader.c, wav_player.c (core1)
+// objective 3: i2c pads      -> neotrellis.c
+// objective 4: tft over spi  -> tft.c
 //
-// Debug printf goes to UART0 (picoprobe), NOT USB, because USB is the MIDI
-// device now. Make sure platformio.ini has PICO_STDIO_USB removed.
+// debug prints go to uart0 via picoprobe (usb is the midi device)
 
 #include <stdio.h>
 #include "pico/stdlib.h"
@@ -23,7 +21,7 @@
 #include "audio_core1.h"
 
 int main(void) {
-    stdio_init_all();            /* -> UART0 (GPIO0/1), read via picoprobe */
+    stdio_init_all();            // uart0 debug
     sleep_ms(300);
     printf("\n=== Voltage Drop booting ===\n");
 
@@ -33,51 +31,49 @@ int main(void) {
     pots_init();
     printf("Pots init done (%d channels)\n", NUM_POTS);
 
-    /* Alyssa's driver takes the I2C instance + pins. Set these in hw_config.h
-       to match how the NeoTrellis is actually wired. */
+    // neotrellis on i2c0, pins from hw_config.h
     bool trellis_ok = neotrellis_init(TRELLIS_I2C_INST, TRELLIS_SDA_PIN,
                                       TRELLIS_SCL_PIN, TRELLIS_INT_PIN);
     printf("NeoTrellis init %s\n", trellis_ok ? "OK" : "FAILED");
-    neotrellis_set_brightness(40);   /* dim: 16 pixels full white can pull ~1 A */
+    neotrellis_set_brightness(40);   // dim: 16 pixels full white ~1 a
 
     midi_usb_init();
     printf("USB MIDI init done - waiting for host\n");
 
-    audio_core1_start();         /* SD + WAV player come up on core1 */
+    audio_core1_start();         // sd + wav player on core1
 
-    modes_init();                /* initial LEDs + TFT */
+    modes_init();                // initial leds + tft
 
     neotrellis_event_t ev[8];
     absolute_time_t next_pot = get_absolute_time();
     absolute_time_t next_tft = get_absolute_time();
 
     while (true) {
-        midi_usb_task();         /* tud_task - must run often */
+        midi_usb_task();         // service usb, run often
 
-        /* NeoTrellis: read keys when the INT pin fires */
+        // neotrellis: read keys when int fires
         if (trellis_ok && neotrellis_pending()) {
             int n = neotrellis_read_events(ev, 8);
             for (int i = 0; i < n; i++) {
                 modes_handle_key(ev[i].pad, ev[i].pressed);
             }
-            neotrellis_show();   /* push staged LED changes once per batch */
+            neotrellis_show();   // push staged led changes
         }
 
         if (midi_usb_ready()) {
-            /* Pots: scan ~1 kHz */
+            // pots ~1 khz
             if (absolute_time_diff_us(get_absolute_time(), next_pot) <= 0) {
                 next_pot = make_timeout_time_ms(1);
                 pots_task();
             }
-            /* Incoming MIDI from Mixxx (LED feedback) - drain for now */
+            // incoming midi from mixxx, drain for now
             uint8_t st, d1, d2;
             while (midi_read(&st, &d1, &d2)) {
-                /* TODO: light a pad when Mixxx reports a cue/loop set */
                 (void)st; (void)d1; (void)d2;
             }
         }
 
-        /* TFT pot bars: refresh ~10 Hz (only changed bars actually redraw) */
+        // tft pot bars ~10 hz (only changed bars redraw)
         if (absolute_time_diff_us(get_absolute_time(), next_tft) <= 0) {
             next_tft = make_timeout_time_ms(100);
             modes_update_bars();

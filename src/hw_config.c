@@ -2,12 +2,7 @@
 #include "pico/stdlib.h"
 #include "hardware/spi.h"
 
-/*
- * Note: Depending on your exact no-OS-FatFS commit in lib/no-OS-FatFS,
- * spi_t and sd_card_t are defined in sd_card.h / spi.h / hw_config.h.
- * If your local no-OS-FatFS uses different struct member names, run the
- * Select-String check below and adjust the designated initializers here.
- */
+// no-os-fatfs hooks: describe the sd card's spi bus and chip select
 #include "sd_card.h"
 #include "spi.h"
 

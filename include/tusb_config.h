@@ -1,6 +1,6 @@
-// TinyUSB configuration for Voltage Drop (USB-MIDI device).
-// The pico-sdk defines CFG_TUSB_MCU / CFG_TUSB_OS when TinyUSB is linked, so
-// we only configure the MIDI device class here.
+// tinyusb config for the voltage drop usb-midi device.
+// pico-sdk sets CFG_TUSB_MCU / CFG_TUSB_OS when tinyusb is linked, so only the
+// midi device class is configured here.
 
 #ifndef _TUSB_CONFIG_H_
 #define _TUSB_CONFIG_H_
@@ -19,7 +19,7 @@ extern "C" {
 
 #define CFG_TUD_ENDPOINT0_SIZE  64
 
-// Device classes: MIDI only
+// device classes: midi only
 #define CFG_TUD_MIDI            1
 #define CFG_TUD_CDC             0
 #define CFG_TUD_MSC             0

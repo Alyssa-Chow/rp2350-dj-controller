@@ -26,14 +26,14 @@ bool wav_player_init(uint32_t pwm_gpio) {
     g_pwm_slice = pwm_gpio_to_slice_num(pwm_gpio);
     g_pwm_chan = pwm_gpio_to_channel(pwm_gpio);
 
-    /* Fast PWM carrier (~585 kHz at 150 MHz sysclk with wrap=255) for clean filtering */
+    // fast pwm carrier (~585 khz at 150 mhz, wrap=255) so the rc filter is easy
     g_pwm_wrap = 255;
     pwm_config cfg = pwm_get_default_config();
     pwm_config_set_clkdiv(&cfg, 1.0f);
     pwm_config_set_wrap(&cfg, g_pwm_wrap);
     pwm_init(g_pwm_slice, &cfg, true);
 
-    /* Mid-scale idle level (128/255) */
+    // idle at mid-scale (128/255)
     pwm_set_chan_level(g_pwm_slice, g_pwm_chan, g_pwm_wrap / 2);
     return true;
 }
@@ -160,14 +160,14 @@ bool wav_player_play_file(const char *path) {
             uint16_t level = 128;
 
             if (info.bits_per_sample == 8) {
-                /* 8-bit WAV samples are unsigned 0..255 */
+                // 8-bit wav is unsigned 0..255
                 int32_t sum = 0;
                 for (uint16_t c = 0; c < info.num_channels; c++) {
                     sum += buf[idx + c];
                 }
                 level = (uint16_t)(sum / info.num_channels);
             } else {
-                /* 16-bit WAV samples are signed little-endian -32768..32767 */
+                // 16-bit wav is signed little-endian
                 int32_t sum = 0;
                 for (uint16_t c = 0; c < info.num_channels; c++) {
                     size_t off = idx + (size_t)c * 2U;
@@ -175,7 +175,7 @@ bool wav_player_play_file(const char *path) {
                     sum += s;
                 }
                 int32_t avg = sum / (int32_t)info.num_channels;
-                level = (uint16_t)(((int32_t)avg + 32768) >> 8); /* Map to 0..255 */
+                level = (uint16_t)(((int32_t)avg + 32768) >> 8); // map to 0..255
             }
 
             while (time_us_64() < next_tick) {

@@ -2,7 +2,7 @@
 #include "tusb.h"
 
 #define MIDI_CABLE    0
-#define MIDI_CHANNEL  0    /* 0 == MIDI channel 1 */
+#define MIDI_CHANNEL  0    // channel 1
 
 void midi_usb_init(void) {
     tusb_init();
@@ -39,7 +39,7 @@ bool midi_read(uint8_t *status, uint8_t *data1, uint8_t *data2) {
     if (!tud_midi_packet_read(packet)) {
         return false;
     }
-    /* packet[0] = cable|CIN; bytes 1..3 are the MIDI message */
+    // packet[0] = cable|cin, [1..3] = midi message
     if (status) *status = packet[1];
     if (data1)  *data1  = packet[2];
     if (data2)  *data2  = packet[3];

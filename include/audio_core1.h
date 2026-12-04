@@ -3,13 +3,11 @@
 
 #include <stdint.h>
 
-/* Runs the SD card + WAV PWM player on core1, so playback (a blocking, timing-
- * sensitive loop) never stalls USB MIDI / the UI on core0. Audio plays out the
- * PWM pin (AUDIO_PWM_PIN) to an external speaker via an amp. core0 calls
- * audio_core1_start() once, then audio_request_play(track) to play a track.
- * SPI0/SD and the PWM slice are owned entirely by core1. */
+// runs the sd card + wav pwm player on core1 so playback never stalls usb/ui on
+// core0. audio plays out AUDIO_PWM_PIN to an external speaker. core0 calls
+// audio_core1_start() once, then audio_request_play(track).
 
 void audio_core1_start(void);
-void audio_request_play(uint8_t track_index);   /* play a track over PWM */
+void audio_request_play(uint8_t track_index);   // play a track over pwm
 
 #endif /* AUDIO_CORE1_H */

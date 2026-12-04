@@ -3,17 +3,12 @@
 
 #include <stdint.h>
 
-/* Minimal TFT driver over SPI1. Written for an ILI9341 (240x320) controller,
- * the most common one on these lab kits. If your panel is ST7789 or ST7735 the
- * init sequence and the column/row offsets differ - swap TFT_INIT_* below or
- * tell me the controller and I'll adjust.
- *
- * Landscape orientation: width 320, height 240. */
+// minimal ili9341 driver over bit-bang spi. landscape 320x240.
 
 #define TFT_W 320
 #define TFT_H 240
 
-/* RGB565 colours */
+// rgb565 colours
 #define TFT_BLACK   0x0000
 #define TFT_WHITE   0xFFFF
 #define TFT_RED     0xF800
@@ -33,7 +28,7 @@ void tft_init(void);
 void tft_fill_screen(uint16_t color);
 void tft_fill_rect(int x, int y, int w, int h, uint16_t color);
 
-/* 5x7 font. scale 1 = 5x7 px, scale 2 = 10x14, etc. */
+// 5x7 font. scale 1 = 5x7 px, scale 2 = 10x14, etc.
 void tft_draw_char(int x, int y, char c, uint16_t color, uint16_t bg, int scale);
 void tft_draw_string(int x, int y, const char *s, uint16_t color, uint16_t bg, int scale);
 
