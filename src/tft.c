@@ -1,20 +1,34 @@
 #include "tft.h"
 #include "hw_config.h"
 #include "pico/stdlib.h"
-#include "hardware/spi.h"
 #include <string.h>
 
-/* ---------------- low-level SPI ---------------- */
+/* ---------------- low-level: SOFTWARE (bit-bang) SPI ----------------
+ * The TFT is driven by bit-banging, so its pins can be any GPIOs (they do not
+ * have to be hardware-SPI pins, and they don't collide with the SD card's
+ * SPI0). Mode 0, MSB first: data is set while SCK is low, latched on the
+ * rising edge. gpio_put is used (not raw SIO regs) so it works for GPIO > 31. */
 static inline void cs_sel(bool on)  { gpio_put(TFT_CS_PIN, on ? 0 : 1); } /* active low */
 static inline void dc_set(bool data){ gpio_put(TFT_DC_PIN, data ? 1 : 0); }
+
+static void spi_write_sw(const uint8_t *data, size_t n) {
+    for (size_t i = 0; i < n; i++) {
+        uint8_t b = data[i];
+        for (int bit = 7; bit >= 0; bit--) {
+            gpio_put(TFT_MOSI_PIN, (b >> bit) & 1);
+            gpio_put(TFT_SCK_PIN, 1);   /* rising edge: display samples MOSI */
+            gpio_put(TFT_SCK_PIN, 0);
+        }
+    }
+}
 
 static void tft_cmd(uint8_t c, const uint8_t *args, size_t nargs) {
     cs_sel(true);
     dc_set(false);
-    spi_write_blocking(TFT_SPI_INST, &c, 1);
+    spi_write_sw(&c, 1);
     if (args && nargs) {
         dc_set(true);
-        spi_write_blocking(TFT_SPI_INST, args, nargs);
+        spi_write_sw(args, nargs);
     }
     cs_sel(false);
 }
@@ -30,9 +44,9 @@ static void set_window(int x, int y, int w, int h) {
 
 /* ---------------- init ---------------- */
 void tft_init(void) {
-    spi_init(TFT_SPI_INST, TFT_SPI_BAUD);
-    gpio_set_function(TFT_SCK_PIN, GPIO_FUNC_SPI);
-    gpio_set_function(TFT_MOSI_PIN, GPIO_FUNC_SPI);
+    /* SCK + MOSI as plain GPIO outputs (bit-banged), SCK idles low */
+    gpio_init(TFT_SCK_PIN);  gpio_set_dir(TFT_SCK_PIN, GPIO_OUT);  gpio_put(TFT_SCK_PIN, 0);
+    gpio_init(TFT_MOSI_PIN); gpio_set_dir(TFT_MOSI_PIN, GPIO_OUT); gpio_put(TFT_MOSI_PIN, 0);
 
     gpio_init(TFT_CS_PIN);  gpio_set_dir(TFT_CS_PIN, GPIO_OUT);  gpio_put(TFT_CS_PIN, 1);
     gpio_init(TFT_DC_PIN);  gpio_set_dir(TFT_DC_PIN, GPIO_OUT);
@@ -87,7 +101,7 @@ void tft_fill_rect(int x, int y, int w, int h, uint16_t color) {
     long pixels = (long)w * h;
     while (pixels > 0) {
         int chunk = pixels > 64 ? 64 : (int)pixels;
-        spi_write_blocking(TFT_SPI_INST, line, (size_t)(chunk * 2));
+        spi_write_sw(line, (size_t)(chunk * 2));
         pixels -= chunk;
     }
     cs_sel(false);

@@ -44,16 +44,15 @@
 #define TRELLIS_INT_PIN     30
 /* Note: the driver itself fixes the I2C speed (100 kHz) and address (0x2E). */
 
-/* ---------------- TFT display (SPI1) ---------------- */
-#define TFT_SPI_INST        spi1
-#define TFT_SCK_PIN         10
-#define TFT_MOSI_PIN        11
-#define TFT_MISO_PIN        12      /* usually unused for a write-only UI */
-#define TFT_CS_PIN          13
-#define TFT_DC_PIN          14
-#define TFT_RST_PIN         15
-#define TFT_BL_PIN          16      /* backlight; tie high if you don't control it */
-#define TFT_SPI_BAUD        (24 * 1000 * 1000)  /* 24 MHz */
+/* ---------------- TFT display (software / bit-bang SPI) ----------------
+ * Driven by bit-banging in tft.c, so these can be ANY free GPIOs - they do NOT
+ * have to be hardware-SPI pins. Wired on GPIO31-36. MISO is not used. */
+#define TFT_SCK_PIN         31
+#define TFT_MOSI_PIN        32
+#define TFT_CS_PIN          33
+#define TFT_DC_PIN          34
+#define TFT_RST_PIN         35
+#define TFT_BL_PIN          36      /* backlight; firmware drives it high */
 
 /* ---------------- Potentiometers (ADC) ----------------
  * On the RP2350B, ADC0..7 are GPIO40..47. adc_select_input(n) selects ADCn,

@@ -16,7 +16,8 @@
 
 /* WAV files on the SD card root, indexed by the number core0 sends. */
 static const char *TRACKS[] = {
-    "test.wav",
+    "audioclubz-audio-club-hyper-techno-2-319836.wav",
+    "aapofficial-tidal-wave-2wav-remix-by-aap-ft-leo-valentine-117130.wav",
 };
 #define NUM_TRACKS (sizeof(TRACKS) / sizeof(TRACKS[0]))
 
